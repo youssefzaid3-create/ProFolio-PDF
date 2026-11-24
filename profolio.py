@@ -1254,7 +1254,11 @@ class PdfView(QGraphicsView):
         if y + h > vp.bottom() - 6:
             y = a.y() - h - 10
         self.bar.move(int(max(6, min(x, vp.width() - w - 6))), int(max(6, min(y, vp.height() - h - 6))))
-        self.bar.show(); self.bar.raise_()
+        if not self.bar.isVisible():
+            eff = QGraphicsOpacityEffect(self.bar); self.bar.setGraphicsEffect(eff)
+            anim = QPropertyAnimation(eff, b"opacity", self.bar); anim.setDuration(140)
+            anim.setStartValue(0.0); anim.setEndValue(1.0); self.bar.show(); anim.start()
+        self.bar.raise_()
 
     def mousePressEvent(self, e):
         if self.tool != "hand" and e.button() == Qt.MouseButton.LeftButton:
@@ -1300,17 +1304,20 @@ class PdfView(QGraphicsView):
             return
         if d["item"]:
             self.scene().removeItem(d["item"])
+        mw = self.tab.main
+        pen = QPen(mw.color, max(1.5, mw.width.value() * self.S), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         if self.tool == "ink":
             path = QPainterPath(d["a"])
             for p in d["pts"][1:]:
                 it = self.pg[d["pn"]][0].pos()
                 path.lineTo(p.x * self.S + it.x(), p.y * self.S + it.y())
-            d["item"] = self.scene().addPath(path, QPen(QColor("#e53935"), 2))
+            d["item"] = self.scene().addPath(path, pen)
         elif self.tool in ("line", "arrow"):
-            d["item"] = self.scene().addLine(d["a"].x(), d["a"].y(), sp.x(), sp.y(), QPen(QColor("#1e88e5"), 2))
+            d["item"] = self.scene().addLine(d["a"].x(), d["a"].y(), sp.x(), sp.y(), pen)
+        elif self.tool == "ellipse":
+            d["item"] = self.scene().addEllipse(QRectF(d["a"], sp).normalized(), pen)
         else:
-            d["item"] = self.scene().addRect(QRectF(d["a"], sp).normalized(),
-                                             QPen(QColor("#1e88e5"), 1, Qt.PenStyle.DashLine))
+            d["item"] = self.scene().addRect(QRectF(d["a"], sp).normalized(), QPen(mw.color, max(1.5, mw.width.value() * self.S), Qt.PenStyle.DashLine))
 
     def mouseReleaseEvent(self, e):
         d = self._drag
@@ -2719,6 +2726,7 @@ class MainWindow(QMainWindow):
             n = self.tabs.count(); self.close_tab(n - 1)
             if self.tabs.count() == n:
                 e.ignore(); return
+        shutil.rmtree(os.path.join(_log_dir(), "backup"), ignore_errors=True)
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
@@ -2770,12 +2778,20 @@ class MainWindow(QMainWindow):
                 t.view.clear_textsel()
             else:
                 words.sort(key=lambda x: (round(x[3] / 4), x[0]))
-                lines = {}
+                lines, line_words = {}, {}
                 for x in words:
-                    rr = lines.get((x[5], x[6])); wr = fitz.Rect(x[:4])
-                    lines[(x[5], x[6])] = wr if rr is None else rr | wr
+                    k = (x[5], x[6])
+                    rr = lines.get(k); wr = fitz.Rect(x[:4])
+                    lines[k] = wr if rr is None else rr | wr
+                    line_words.setdefault(k, []).append(x)
                 t.view.show_textsel(pn, list(lines.values()))
-                self.tsel = dict(pn=pn, words=words, text=" ".join(x[4] for x in words))
+                sorted_txt = []
+                for k in sorted(line_words.keys()):
+                    lw = line_words[k]
+                    is_rtl = bool(re.search(r"[\u0590-\u08FF]", " ".join(w[4] for w in lw)))
+                    lw.sort(key=lambda w: -w[0] if is_rtl else w[0])
+                    sorted_txt.append(" ".join(w[4] for w in lw))
+                self.tsel = dict(pn=pn, words=words, text="\n".join(sorted_txt))
                 if not cget("sel_toolbar"):
                     self.sel_copy()
         elif tool in ("highlight", "underline", "strike"):
@@ -3336,6 +3352,12 @@ def main():
     files = [a for a in sys.argv[1:] if os.path.isfile(a)]
     if not files and cget("restore_session"):
         files = [p for p in CFG.value("session", [], list) if os.path.isfile(p)]
+
+    bak_dir = os.path.join(_log_dir(), "backup")
+    if os.path.isdir(bak_dir):
+        baks = [os.path.join(bak_dir, f) for f in os.listdir(bak_dir) if f.endswith(".bak.pdf")]
+        if baks and QMessageBox.question(w, APP, tr("Unsaved backup files were found from a previous session. Recover them?")) == QMessageBox.StandardButton.Yes:
+            files.extend(baks)
 
     def go():
         w.show()
