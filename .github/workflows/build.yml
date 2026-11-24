@@ -26,11 +26,16 @@ jobs:
         run: choco install innosetup -y
 
       - name: Build Installer
+        shell: cmd
         run: |
+          if exist Arabic.isl copy /Y Arabic.isl "C:\Program Files (x86)\Inno Setup 6\Languages\"
           call build.bat
 
       - name: Upload Setup EXE
         uses: actions/upload-artifact@v4
         with:
           name: ProFolio-Setup
-          path: installer/*.exe
+          path: |
+            **/*.exe
+            !**/python*.exe
+            !dist/**/*.exe
