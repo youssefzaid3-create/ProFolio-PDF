@@ -24,6 +24,7 @@ GRID = {1: (1, 1), 2: (2, 1), 4: (2, 2), 6: (3, 2), 9: (3, 3), 16: (4, 4)}
 # ───────────────────────── settings store ─────────────────────────
 CFG = QSettings("ProFolio", "ProFolio")
 DEFAULTS = dict(
+    toolbar_mode="Docked Top", glass_opacity=92, sepia_mode=False, measure_unit="cm", measure_scale=1.0, smooth_scroll=True,
     density="Normal", show_tooltips=True, icon_style="Fluent", mica=False, titlebar_blend=True, sel_toolbar=True, menu_icons=True, page_shadow=True,
     render_quality="Standard", hl_opacity=50, redact_color="#000000", author="", save_optimize=True, autosave_min=0,
     print_sizing="Fit", print_duplex="Off", print_per="1", print_remember=True, hidden_tools="",
@@ -48,7 +49,7 @@ STYLES = {"Icon only": Qt.ToolButtonStyle.ToolButtonIconOnly, "Icon + text": Qt.
 TOOLS = [("pointer", "Pointer"), ("hand", "Hand"), ("select", "Select text"), ("highlight", "Highlight"),
          ("underline", "Underline"), ("strike", "Strikeout"), ("note", "Note"), ("text", "Add text"),
          ("edit", "Edit text"), ("ink", "Draw"), ("rect", "Rectangle"), ("ellipse", "Ellipse"), ("line", "Line"),
-         ("arrow", "Arrow"), ("image", "Image/Signature"), ("stamp", "Stamp"), ("redact", "Redact"), ("eraser", "Eraser")]
+         ("arrow", "Arrow"), ("image", "Image/Signature"), ("stamp", "Stamp"), ("redact", "Redact"), ("eraser", "Eraser"), ("measure", "Measure")]
 MENU_ICONS = {"New document": "add", "Open…": "open", "Save": "save", "Save as…": "saveas", "Print…": "print", "Merge PDFs…": "merge",
               "Split PDF…": "split", "Images to PDF…": "image", "Export pages as images…": "export",
               "Extract text to .txt…": "doc", "Document properties…": "info", "Close tab": "close", "Exit": "exit",
@@ -532,6 +533,9 @@ def _i_eye(p, k):
 def _i_sliders(p, k):
     _L(p, 4, 7, 20, 7); _L(p, 4, 12, 20, 12); _L(p, 4, 17, 20, 17); _ac(p, k); _E(p, 14, 5, 4, 4); _E(p, 6, 10, 4, 4); _E(p, 12, 15, 4, 4)
 def _i_check(p, k): _OP(p, [(5, 12.5), (10, 17.5), (19, 7)])
+def _i_measure(p, k):
+    _R(p, 3, 8, 18, 8, 2); _ac(p, k)
+    for x in (7, 11, 15): _L(p, x, 8, x, 12)
 def _i_command(p, k): p.drawPath(_pp([(13, 3), (6, 13), (11, 13), (10, 21), (18, 10), (13, 10)], True))
 def _i_globe(p, k): _E(p, 3, 3, 18, 18); _ac(p, k); _E(p, 8, 3, 8, 18); _L(p, 3, 12, 21, 12)
 def _i_comment(p, k): p.drawPath(_pp([(4, 5), (20, 5), (20, 16), (11, 16), (7, 20), (7, 16), (4, 16)], True)); _ac(p, k); _L(p, 12, 8, 12, 13); _L(p, 9.5, 10.5, 14.5, 10.5)
@@ -637,7 +641,8 @@ def build_qss(dark, accent, rounded, density="Normal", mica=False):
     r = 7 if rounded else 2
     pad = {"Compact": 2, "Normal": 4, "Comfortable": 7}.get(density, 4)
     bd = "#3b3e45" if dark else "#d3d7de"
-    panel = "#25272c" if dark else "#ffffff"
+    op = max(70, min(100, cget("glass_opacity"))) / 100.0
+    panel = f"rgba(32, 34, 40, {op})" if dark else f"rgba(252, 251, 249, {op})"
     hov = "rgba(128,128,128,0.20)"
     a = accent.name()
     return f"""
@@ -1120,7 +1125,12 @@ class PdfView(QGraphicsView):
             clip = fitz.Rect(vis.x0 - mx, vis.y0 - my, vis.x1 + mx, vis.y1 + my) & r
         pix = page.get_pixmap(matrix=fitz.Matrix(s, s), clip=clip, alpha=False)
         im = qimg(pix)
-        if self.night:
+        if cget("sepia_mode"):
+            im = im.convertToFormat(QImage.Format.Format_RGB32)
+            p_sep = QPainter(im)
+            p_sep.fillRect(im.rect(), QColor(244, 232, 200, 72))
+            p_sep.end()
+        elif self.night:
             im.invertPixels()
         px = self.pg[i][1]
         px.setPixmap(QPixmap.fromImage(im))
@@ -1182,6 +1192,15 @@ class PdfView(QGraphicsView):
             k = 1 + cget("zoom_step") / 200
             self.set_zoom(self.zoom * (k if e.angleDelta().y() > 0 else 1 / k))
             self.tab.main.zoom_changed(self.zoom)
+        elif cget("smooth_scroll"):
+            sb = self.verticalScrollBar()
+            target_val = sb.value() - e.angleDelta().y()
+            anim = QPropertyAnimation(sb, b"value", self)
+            anim.setDuration(160)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim.setStartValue(sb.value())
+            anim.setEndValue(max(sb.minimum(), min(sb.maximum(), target_val)))
+            anim.start()
         else:
             super().wheelEvent(e)
 
@@ -1851,6 +1870,9 @@ class SettingsDialog(QDialog):
         add(pg, "Accent color", "accent", AccentPicker())
         add(pg, "Rounded corners", "rounded", T())
         add(pg, "Density", "density", combo(["Compact", "Normal", "Comfortable"]))
+        add(pg, "Glass opacity", "glass_opacity", spin(70, 100, " %"))
+        add(pg, "Smooth scrolling animation", "smooth_scroll", T())
+        add(pg, "Sepia reading mode", "sepia_mode", T())
         pg.head("Windows 11")
         add(pg, "Windows 11 title bar color", "titlebar_blend", T(), "Title bar follows the app theme")
         add(pg, "Mica backdrop (experimental, restart needed)", "mica", T(), "Translucent background like Windows 11 apps. Turn off if the window looks wrong")
@@ -1869,7 +1891,11 @@ class SettingsDialog(QDialog):
         pg.head("Style")
         add(pg, "Main toolbar style", "main_style", combo(list(STYLES)))
         add(pg, "Tools toolbar style", "tools_style", combo(list(STYLES)))
+        add(pg, "Toolbar layout", "toolbar_mode", combo(["Docked Top", "Floating Pill"]))
         add(pg, "Tools toolbar position", "tools_pos", combo(["Left", "Top", "Right"]))
+        pg.head("Measure Tool")
+        add(pg, "Measurement unit", "measure_unit", combo(["mm", "cm", "m", "inch"]))
+        add(pg, "Drawing scale", "measure_scale", spin(1, 500, " x"))
         add(pg, "Show main toolbar", "show_main", T())
         add(pg, "Show tools toolbar", "show_tools", T())
         add(pg, "Show color / width / font bar", "show_opts", T())
@@ -2081,7 +2107,7 @@ def make_splash():
     p.drawText(QRectF(tx, 100, tw, 70), al | Qt.AlignmentFlag.AlignVCenter, APP)
     p.fillRect(QRectF(tx if not rtl else tx + tw - 56, 176, 56, 4), acc)
     f2 = QFont(cget("ui_font")); f2.setPixelSize(17); p.setFont(f2); p.setPen(QColor("#555d68"))
-    p.drawText(QRectF(tx, 192, tw, 50), al | Qt.TextFlag.TextWordWrap, tr("View, edit and print PDF files"))
+    p.drawText(QRectF(tx, 192, tw, 50), al | Qt.TextFlag.TextWordWrap, (("مساء الخير — " if time.localtime().tm_hour >= 12 else "صباح الخير — ") if LANG == "ar" else ("Good evening — " if time.localtime().tm_hour >= 12 else "Good morning — ")) + tr("View, edit and print PDF files"))
     f3 = QFont(cget("ui_font")); f3.setPixelSize(13); p.setFont(f3); p.setPen(QColor("#8b929c"))
     p.drawText(QRectF(24, H - 40, W - 48, 24), (Qt.AlignmentFlag.AlignRight if not rtl else Qt.AlignmentFlag.AlignLeft), f"v{VER}")
     p.end()
@@ -2224,6 +2250,7 @@ class MainWindow(QMainWindow):
         self.act(m, "Images to PDF…", self.images_to_pdf)
         self.act(m, "Export pages as images…", self.export_images)
         self.act(m, "Extract text to .txt…", self.extract_text)
+        self.act(m, "Export tables to Excel (CSV)…", self.export_tables_csv)
         self.act(m, "Document properties…", self.properties)
         m.addSeparator()
         self.act(m, "Close tab", lambda: self.close_tab(self.tabs.currentIndex()), "Ctrl+W")
@@ -2604,6 +2631,13 @@ class MainWindow(QMainWindow):
         self.refresh_recent()
         retranslate(self); self.update_stack()
         win11_style(self)
+        mode = cget("toolbar_mode")
+        for tb_obj in self.findChildren(QToolBar):
+            if tb_obj.objectName() == "tools" or len(tb_obj.actions()) > 10:
+                if mode == "Floating Pill":
+                    tb_obj.setStyleSheet("QToolBar { border-radius: 16px; margin: 4px 36px; padding: 4px 10px; border: 1px solid rgba(128,128,128,0.28); }")
+                else:
+                    tb_obj.setStyleSheet("")
         self.refresh_title()
 
     def autosave(self):
@@ -3290,6 +3324,25 @@ class MainWindow(QMainWindow):
         for n in pgs:
             t.doc[n].get_pixmap(dpi=dpi).save(os.path.join(folder, f"{base}_{n + 1:03d}.png"))
         self.statusBar().showMessage("Exported", 4000)
+
+    def export_tables_csv(self):
+        t = self.need()
+        if not t: return
+        import csv
+        rows = []
+        for p in t.doc:
+            for tab in p.find_tables():
+                rows.append([f"--- Page {p.number + 1} ---"])
+                rows.extend(tab.extract())
+                rows.append([])
+        if not rows:
+            QMessageBox.information(self, APP, tr("No tables found in this document."))
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Export tables to Excel (CSV)", "tables.csv", "CSV (*.csv)")
+        if path:
+            with open(path, "w", newline="", encoding="utf-8-sig") as f:
+                csv.writer(f).writerows(rows)
+            self.statusBar().showMessage(f"Saved tables to {path}", 4000)
 
     def extract_text(self):
         t = self.need()
