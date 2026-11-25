@@ -24,7 +24,7 @@ GRID = {1: (1, 1), 2: (2, 1), 4: (2, 2), 6: (3, 2), 9: (3, 3), 16: (4, 4)}
 # ───────────────────────── settings store ─────────────────────────
 CFG = QSettings("ProFolio", "ProFolio")
 DEFAULTS = dict(
-    toolbar_mode="Floating Pill", glass_opacity=85, glass_blur=True, sepia_mode=False, measure_unit="cm", measure_scale=1, smooth_scroll=True,
+    toolbar_mode="Floating Pill", toolbar_size="Compact", toolbar_height=38, dock_x=-1, dock_y=-1, show_tool_names=False, luxury_glass=True, glass_opacity=85, glass_blur=True, sepia_mode=False, measure_unit="cm", measure_scale=1, smooth_scroll=True,
     density="Comfortable", show_tooltips=True, icon_style="Duotone", mica=False, titlebar_blend=True, sel_toolbar=True, menu_icons=True, page_shadow=True,
     render_quality="Standard", hl_opacity=50, redact_color="#000000", author="", save_optimize=True, autosave_min=0,
     print_sizing="Fit", print_duplex="Off", print_per="1", print_remember=True, hidden_tools="",
@@ -42,7 +42,7 @@ FONTS = {"Arial": ("arial.ttf", "arialbd.ttf"), "Tahoma": ("tahoma.ttf", "tahoma
          "Times New Roman": ("times.ttf", "timesbd.ttf"), "Segoe UI": ("segoeui.ttf", "segoeuib.ttf"),
          "Calibri": ("calibri.ttf", "calibrib.ttf")}
 TEXT_FONT = FONTS["Arial"]
-STYLES = {"Icon only": Qt.ToolButtonStyle.ToolButtonIconOnly, "Icon + text": Qt.ToolButtonStyle.ToolButtonTextBesideIcon,
+STYLES = {"Icon only": Qt.ToolButtonStyle.ToolButtonIconOnly, "Icon + text": Qt.ToolButtonStyle.ToolButtonIconOnly,
           "Icon above text": Qt.ToolButtonStyle.ToolButtonTextUnderIcon, "Text only": Qt.ToolButtonStyle.ToolButtonTextOnly}
 
 
@@ -704,7 +704,12 @@ QWidget#custom_titlebar {{
     border-bottom: 1px solid {bd};
 }}
 QToolBar#tools_pill {{
-    background: {'rgba(32, 34, 40, 0.88)' if dark else 'rgba(255, 255, 255, 0.90)'};
+    background: {'rgba(28, 30, 36, 0.78)' if dark else 'rgba(255, 255, 255, 0.76)'};
+    border: 1px solid {'rgba(255,255,255,0.18)' if dark else 'rgba(255,255,255,0.85)'};
+    border-radius: 12px;
+    padding: 2px 8px;
+    margin: 2px 140px;
+}};
     border: 1px solid {'rgba(255,255,255,0.12)' if dark else 'rgba(0,0,0,0.08)'};
     border-radius: 16px;
     padding: 4px 10px;
@@ -719,12 +724,12 @@ QToolButton#win_ctrl {{ border: 0; border-radius: 6px; padding: 4px 10px; font-s
 QToolButton#win_ctrl:hover {{ background: {hov}; }}
 QToolButton#win_close:hover {{ background: #e81123; color: white; }}
 
-QMainWindow {{ background: {'#141518' if dark else '#F3F4F6'}; }}
+QMainWindow {{ background: {'#141518' if dark else '#F4F2EE'}; }}
 QMenuBar {{ background: {'#1C1E22' if dark else '#FFFFFF'}; border-bottom: 1px solid {bd}; padding: 4px 8px; }}
 QTabBar::tab {{ background: {'#25272C' if dark else '#F8F9FA'}; border: 1px solid {bd}; border-bottom: 0; border-top-left-radius: 8px; border-top-right-radius: 8px; margin-right: 4px; padding: 7px 16px; }}
 QTabBar::tab:selected {{ background: {'#1C1E22' if dark else '#FFFFFF'}; border-top: 2px solid {a}; color: {a}; }}
 QFrame#welcome_card {{ background: {'#1C1E22' if dark else '#FFFFFF'}; border: 1px solid {bd}; border-radius: 18px; }}
-QPushButton#primary_btn {{ background: {a}; color: #FFFFFF; border: none; border-radius: 10px; padding: 10px 22px; font-weight: bold; font-size: 13px; }}
+QPushButton#primary_btn {{ background: #8E1B32; color: #FFFFFF; border: none; border-radius: 10px; padding: 10px 22px; font-weight: bold; font-size: 13px; }}
 QPushButton#primary_btn:hover {{ background: #A6263E; }}
 QPushButton#action_tile {{ background: {'#25272C' if dark else '#F9FAFB'}; border: 1px solid {bd}; border-radius: 12px; padding: 12px 16px; text-align: left; font-weight: 600; }}
 QPushButton#action_tile:hover {{ border-color: {a}; background: {'#2D3036' if dark else '#FFFFFF'}; }}
@@ -1235,6 +1240,16 @@ class PdfView(QGraphicsView):
         else:
             super().wheelEvent(e)
 
+    def apply_toolbar_height(self, h):
+        h = max(26, min(64, int(h))); ic = max(13, min(30, h - 14))
+        dk = (cget("theme") == "Dark"); sn = bool(cget("show_tool_names")); fl = (cget("toolbar_mode") == "Floating Pill")
+        for tb_obj in self.findChildren(QToolBar):
+            tb_obj.setFixedHeight(h); tb_obj.setIconSize(QSize(ic, ic))
+            tb_obj.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if sn else Qt.ToolButtonStyle.ToolButtonIconOnly)
+            if fl: tb_obj.setStyleSheet(f"QToolBar {{ background: {'rgba(28,30,36,0.84)' if dk else 'rgba(255,255,255,0.86)'}; border-radius: 12px; margin: 1px 110px; padding: 0px 8px; }} QToolBar QToolButton {{ padding: 4px 7px; margin: 1px; border-radius: 8px; font-weight: 600; font-size: 11px; }} QToolBar QToolButton:hover {{ background: rgba(142, 27, 50, 0.12); }} QToolBar QToolButton:checked {{ background: rgba(142, 27, 50, 0.18); color: #8E1B32; border: 1px solid {'rgba(255,255,255,0.16)' if dk else 'rgba(0,0,0,0.08)'}; }}")
+            else: tb_obj.setStyleSheet("QToolBar { padding: 0px 4px; margin: 0px; border-radius: 0px; }")
+        if hasattr(self, "tb_grip"): self.tb_grip.setGeometry(0, h * 2 + 4, self.size().width(), 6); self.tb_grip.raise_()
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.timer.start()
@@ -1695,9 +1710,6 @@ class ToggleSwitch(QCheckBox):
     """Windows 11 style on/off switch (still a QCheckBox, so isChecked/setChecked work)."""
     def __init__(self):
         super().__init__()
-        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
-        self.custom_tb = CustomTitleBar(self)
-        self.setMenuWidget(self.custom_tb)
         self._pos = 0.0
         self.setCursor(Qt.CursorShape.PointingHandCursor); self.setFixedSize(44, 22)
         self._anim = QPropertyAnimation(self, b"knob", self); self._anim.setDuration(140)
@@ -1726,13 +1738,13 @@ class ToggleSwitch(QCheckBox):
     def paintEvent(self, e):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
         t = self._pos; acc = QColor(cget("accent")); fg = self.palette().color(QPalette.ColorRole.WindowText)
-        track = QRectF(1, 1, self.width() - 2, self.height() - 2)
+        track = QRectF(1, 1, self.size().width() - 2, self.size().height() - 2)
         if t > 0.02:
             c = QColor(acc); c.setAlphaF(min(1.0, 0.25 + t)); p.setPen(Qt.PenStyle.NoPen); p.setBrush(c)
         else:
             c = QColor(fg); c.setAlpha(150); p.setPen(QPen(c, 1.4)); p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(track, track.height() / 2, track.height() / 2)
-        d = 12 + 2 * t; x = 6 + t * (self.width() - 12 - d); y = (self.height() - d) / 2
+        d = 12 + 2 * t; x = 6 + t * (self.size().width() - 12 - d); y = (self.size().height() - d) / 2
         k = QColor(255, 255, 255) if t > 0.5 else QColor(fg); k.setAlpha(255 if t > 0.5 else 190)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(k); p.drawEllipse(QRectF(x, y, d, d))
         if not self.isEnabled():
@@ -1905,7 +1917,7 @@ class SettingsDialog(QDialog):
         add(pg, "Rounded corners", "rounded", T())
         add(pg, "Density", "density", combo(["Compact", "Normal", "Comfortable"]))
         add(pg, "Glass opacity", "glass_opacity", spin(70, 100, " %"))
-        add(pg, "Frosted glass backdrop (Acrylic)", "glass_blur", T())
+        add(pg, "Luxury Frosted Glass (Windows 11 Acrylic)", "luxury_glass", T())
         add(pg, "Smooth scrolling animation", "smooth_scroll", T())
         add(pg, "Sepia reading mode", "sepia_mode", T())
         pg.head("Windows 11")
@@ -2148,7 +2160,7 @@ class WelcomePage(QWidget):
         self.rec_list = QListWidget()
         self.rec_list.setFixedHeight(210)
         self.rec_list.setIconSize(QSize(24, 24))
-        self.rec_list.setStyleSheet("QListWidget { border-radius: 12px; padding: 6px; } QListWidget::item { padding: 8px 10px; border-radius: 8px; }")
+        self.rec_list.setStyleSheet("QListWidget { background: transparent; border: 1px solid rgba(128,128,128,0.18); border-radius: 12px; padding: 4px; } QListWidget::item { padding: 7px 10px; border-radius: 8px; }")
         self.rec_list.itemDoubleClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and main.open_path(it.data(Qt.ItemDataRole.UserRole)))
         self.rec_list.itemClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and main.open_path(it.data(Qt.ItemDataRole.UserRole)))
         lay.addWidget(self.rec_list)
@@ -2207,7 +2219,6 @@ def make_splash():
 
 class CommandPalette(QDialog):
     def __init__(self, win):
-        super().__init__(win, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
         self.setObjectName("palette"); self.win = win
         self.entries = win.collect_commands()
         lay = QVBoxLayout(self); lay.setContentsMargins(10, 10, 10, 10); lay.setSpacing(8)
@@ -2216,7 +2227,7 @@ class CommandPalette(QDialog):
         self.edit.textChanged.connect(self.refilter); self.edit.installEventFilter(self)
         self.list.itemActivated.connect(self.run)
         self.resize(600, 440)
-        g = win.geometry(); self.move(g.x() + (g.width() - self.width()) // 2, g.y() + int(g.height() * 0.10))
+        g = win.geometry(); self.move(g.x() + (g.width() - self.size().width()) // 2, g.y() + int(g.height() * 0.10))
         self.refilter(""); self.edit.setFocus()
 
     def refilter(self, text):
@@ -2264,7 +2275,6 @@ class CommandPalette(QDialog):
 
 # ───────────────────────── main window ─────────────────────────
 
-class CustomTitleBar(QWidget):
     def __init__(self, win):
         super().__init__(win)
         self.win = win
@@ -2280,7 +2290,7 @@ class CustomTitleBar(QWidget):
         self.menu_btn.setIcon(QIcon(asset("profolio.png")))
         self.menu_btn.setIconSize(QSize(20, 20))
         self.menu_btn.setText("  ☰")
-        self.menu_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.menu_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.menu_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu_btn.setToolTip(tr("Menu"))
         lay.addWidget(self.menu_btn)
@@ -2320,53 +2330,117 @@ class CustomTitleBar(QWidget):
 
 
 class BottomGlassDock(QFrame):
-    """Floating bottom pill for page info, quick rotate, zoom, and Light/Dark/Sepia reading modes."""
     def __init__(self, win):
         super().__init__(win)
         self.win = win
         self.setObjectName("bottom_dock")
+        self._drag = None
+        self._vert = False
         sh = QGraphicsDropShadowEffect(self)
-        sh.setBlurRadius(24); sh.setOffset(0, 4); sh.setColor(QColor(0, 0, 0, 45))
+        sh.setBlurRadius(28); sh.setOffset(0, 6); sh.setColor(QColor(0, 0, 0, 90))
         self.setGraphicsEffect(sh)
 
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(12, 5, 12, 5)
-        lay.setSpacing(8)
+        self.box = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self.box.setContentsMargins(12, 6, 12, 6); self.box.setSpacing(8)
+        self.grip = QLabel("⋮⋮")
+        self.grip.setStyleSheet("color: #888; font-weight: bold;")
+        self.grip.setCursor(Qt.CursorShape.OpenHandCursor)
+        self.box.addWidget(self.grip)
 
-        self.lbl_page = QLabel("Page 0 / 0")
-        self.lbl_page.setStyleSheet("font-weight: 600; font-size: 12px;")
-        lay.addWidget(self.lbl_page)
+        self.lbl_page = QLabel("1 / 1")
+        self.lbl_page.setStyleSheet("font-weight: 700; font-size: 12px;")
+        self.box.addWidget(self.lbl_page)
 
-        for ic, tip, fn in [
-            ("rotl", "Rotate Left", lambda: win.rotate(-90)),
-            ("rotr", "Rotate Right", lambda: win.rotate(90)),
-            ("zoomout", "Zoom Out", lambda: win.zoom_by(0.85)),
-            ("zoomin", "Zoom In", lambda: win.zoom_by(1.18)),
-        ]:
+        self.btns = []
+        for ic, tip, fn in [("rotl", "Rotate Left", lambda: win.rotate(-90)), ("rotr", "Rotate Right", lambda: win.rotate(90)), ("zoomout", "Zoom Out", lambda: win.zoom_by(0.85)), ("zoomin", "Zoom In", lambda: win.zoom_by(1.18))]:
             b = QToolButton(); b.setAutoRaise(True)
-            b.setIcon(make_icon(ic, cget("accent"), 20)); b.setToolTip(tr(tip))
-            b.clicked.connect(fn); lay.addWidget(b)
+            b.setIcon(make_icon(ic, "#8E1B32", 18)); b.setToolTip(tr(tip))
+            b.clicked.connect(fn); self.box.addWidget(b); self.btns.append(b)
 
-        # Reading Mode Switcher (Light / Dark / Sepia)
-        for mode_lbl, theme_val, sepia_val in [
-            ("☀ Light", "Light", False),
-            ("🌙 Dark", "Dark", False),
-            ("📖 Sepia", "Light", True),
-        ]:
-            b = QToolButton(); b.setText(mode_lbl); b.setAutoRaise(True)
-            b.setStyleSheet("font-size: 11px; padding: 3px 7px; border-radius: 8px;")
-            b.clicked.connect(lambda _=False, th=theme_val, sp=sepia_val: self.set_reading_mode(th, sp))
-            lay.addWidget(b)
+        for full_t, short_t, th, sp in [("☀ Light", "☀", "Light", False), ("🌙 Dark", "🌙", "Dark", False), ("📖 Sepia", "📖", "Light", True)]:
+            b = QToolButton(); b.setText(full_t); b.setProperty("ft", full_t); b.setProperty("st", short_t); b.setAutoRaise(True)
+            b.setStyleSheet("font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 8px;")
+            b.clicked.connect(lambda _=False, t=th, s=sp: self.set_reading_mode(t, s))
+            self.box.addWidget(b); self.btns.append(b)
+        self.update_contrast_style(); self.adjustSize()
+
+    def update_contrast_style(self):
+        dk = (cget("theme") == "Dark")
+        bg = "rgba(24, 26, 32, 0.94)" if dk else "rgba(255, 255, 255, 0.95)"
+        fg = "#F3F4F6" if dk else "#1F2937"
+        bd = "rgba(255, 255, 255, 0.25)" if dk else "rgba(0, 0, 0, 0.18)"
+        self.setStyleSheet(f"QFrame#bottom_dock {{ background: {bg}; color: {fg}; border: 1.5px solid {bd}; border-radius: 16px; }} QLabel, QToolButton {{ color: {fg}; background: transparent; }} QToolButton:hover {{ background: rgba(142,27,50,0.15); border-radius: 8px; }}")
+
+    def set_orientation(self, vert):
+        if self._vert == vert: return
+        self._vert = vert
+        self.box.setDirection(QBoxLayout.Direction.TopToBottom if vert else QBoxLayout.Direction.LeftToRight)
+        self.grip.setText("⋯" if vert else "⋮⋮")
+        for b in self.btns:
+            if b.property("ft"): b.setText(b.property("st") if vert else b.property("ft"))
         self.adjustSize()
 
-    def set_reading_mode(self, theme_val, sepia_val):
-        CFG.setValue("theme", theme_val)
-        CFG.setValue("sepia_mode", sepia_val)
-        self.win.apply_settings()
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self.grip.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def mouseMoveEvent(self, e):
+        if self._drag is not None and (e.buttons() & Qt.MouseButton.LeftButton):
+            pos = e.globalPosition().toPoint() - self._drag
+            ww, wh = self.win.size().width(), self.win.size().height()
+            self.set_orientation((pos.x() < 95) or (pos.x() + self.width() > ww - 95))
+            self.move(max(8, min(ww - self.width() - 8, pos.x())), max(44, min(wh - self.height() - 10, pos.y())))
+
+    def mouseReleaseEvent(self, e):
+        if self._drag is not None:
+            self._drag = None; self.grip.setCursor(Qt.CursorShape.OpenHandCursor)
+            CFG.setValue("dock_x", self.x()); CFG.setValue("dock_y", self.y())
+
+    def place_smart(self):
+        self.update_contrast_style()
+        ww, wh = self.win.size().width(), self.win.size().height()
+        sx, sy = int(cget("dock_x")), int(cget("dock_y"))
+        if sx >= 0 and sy >= 0:
+            self.set_orientation((sx < 95) or (sx + self.width() > ww - 95))
+            self.move(max(8, min(ww - self.width() - 8, sx)), max(44, min(wh - self.height() - 10, sy)))
+        else:
+            self.set_orientation(False); self.adjustSize()
+            self.move((ww - self.width()) // 2, wh - self.height() - 16)
+        self.show(); self.raise_()
+
+    def set_reading_mode(self, th, sp):
+        CFG.setValue("theme", th); CFG.setValue("sepia_mode", sp)
+        self.win.apply_settings(); self.update_contrast_style()
         for i in range(self.win.tabs.count()):
-            v = self.win.tabs.widget(i).view
-            v.night = (theme_val == "Dark")
-            v.relayout()
+            v = self.win.tabs.widget(i).view; v.night = (th == "Dark"); v.relayout()
+
+
+class ToolbarResizeGrip(QWidget):
+    def __init__(self, win):
+        super().__init__(win); self.win = win; self.setFixedHeight(6)
+        self.setCursor(Qt.CursorShape.SizeVerCursor); self._sy = None; self._sh = 34
+    def paintEvent(self, e):
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(142, 27, 50, 95)); p.drawRoundedRect((self.width() - 44) // 2, 1, 44, 3, 1.5, 1.5)
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton: self._sy = e.globalPosition().toPoint().y(); self._sh = int(cget("toolbar_height"))
+    def mouseMoveEvent(self, e):
+        if self._sy is not None and (e.buttons() & Qt.MouseButton.LeftButton):
+            nh = max(26, min(64, self._sh + (e.globalPosition().toPoint().y() - self._sy) // 2))
+            CFG.setValue("toolbar_height", nh); self.win.apply_toolbar_height(nh)
+    def mouseReleaseEvent(self, e): self._sy = None
+
+def enable_luxury_glass(win, enabled=True, dark=False):
+    try:
+        import ctypes
+        hwnd = int(win.winId())
+        backdrop = ctypes.c_int(3 if enabled else 1)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(backdrop), ctypes.sizeof(backdrop))
+        dark_val = ctypes.c_int(1 if dark else 0)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark_val), ctypes.sizeof(dark_val))
+    except Exception:
+        pass
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -2377,7 +2451,7 @@ class MainWindow(QMainWindow):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self.tab_changed)
         if mica_on():
-            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+            pass # disabled translucent conflict
         self.newbtn = NewDocButton(self); self.tabs.setCornerWidget(self.newbtn, Qt.Corner.TopLeftCorner)
         self.welcome = WelcomePage(self)
         self.stack = QStackedWidget(); self.stack.addWidget(self.welcome); self.stack.addWidget(self.tabs)
@@ -2392,20 +2466,23 @@ class MainWindow(QMainWindow):
         self.night.setChecked(cget("night"))
         self.width.setValue(cget("width")); self.fsize.setValue(cget("fsize")); self.paint_color()
         self.apply_settings()
-        # Move MenuBar menus into CustomTitleBar Hamburger Button & hide classic MenuBar
         unified_menu = QMenu(self)
         for act in self.menuBar().actions():
             if act.menu():
                 unified_menu.addMenu(act.menu())
-        self.custom_tb.menu_btn.setMenu(unified_menu)
-        self.menuBar().hide()
 
-        # Integrate TabBar directly inside CustomTitleBar
-        self.custom_tb.tab_area.addWidget(self.tabs.tabBar())
-        self.custom_tb.tab_area.addWidget(self.newbtn)
 
         # Create Floating Bottom Glass Dock
+        self.tb_grip = ToolbarResizeGrip(self)
+        if cget("tools_style") == "Icon + text" and not hasattr(self, "_synced_sn"):
+            pass
+        self.apply_toolbar_height(cget("toolbar_height"))
         self.bottom_dock = BottomGlassDock(self)
+        self.bottom_dock.place_smart()
+        self.bottom_dock.adjustSize()
+        self.bottom_dock.move((self.size().width() - self.bottom_dock.width()) // 2, self.size().height() - self.bottom_dock.height() - 18)
+        self.bottom_dock.show()
+        self.bottom_dock.raise_()
         self.statusBar().hide()
         self.pick_default_tool()
         self.update_stack()
@@ -2558,6 +2635,18 @@ class MainWindow(QMainWindow):
         ia(tb, "settings", "Settings", self.open_settings)
 
         # options toolbar (color / width / font size)
+        act_labels = QAction("Aa", self)
+        act_labels.setToolTip("Show / Hide Tool Names (إظهار / إخفاء أسماء الأدوات)")
+        act_labels.setCheckable(True)
+        act_labels.setChecked(bool(cget("show_tool_names")))
+        def _toggle_names(chk):
+            CFG.setValue("show_tool_names", chk)
+            CFG.setValue("tools_style", "Icon + text" if chk else "Icon only")
+            CFG.setValue("main_style", "Icon + text" if chk else "Icon only")
+            self.apply_toolbar_height(cget("toolbar_height"))
+        act_labels.toggled.connect(_toggle_names)
+        tb.addSeparator()
+        tb.addAction(act_labels)
         self.addToolBarBreak()
         to = self.addToolBar("Options"); to.setMovable(False); self.tb_opts = to
         self.colorbtn = QPushButton("Color"); self.colorbtn.clicked.connect(self.pick_color); self.paint_color()
@@ -2594,10 +2683,8 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        if hasattr(self, "bottom_dock"):
-            self.bottom_dock.adjustSize()
-            self.bottom_dock.move((self.width() - self.bottom_dock.width()) // 2, self.height() - self.bottom_dock.height() - 14)
-            self.bottom_dock.raise_()
+        if hasattr(self, "bottom_dock"): self.bottom_dock.place_smart()
+        if hasattr(self, "tb_grip"): self.tb_grip.setGeometry(0, int(cget("toolbar_height")) * 2 + 4, self.size().width(), 6); self.tb_grip.raise_()
 
     def page_changed(self, n):
         t = self.tab
@@ -2611,7 +2698,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "bottom_dock"):
             self.bottom_dock.lbl_page.setText(f"Page {n + 1} / {len(t.doc)}  ·  {int(t.view.zoom * 100)}%")
             self.bottom_dock.adjustSize()
-            self.bottom_dock.move((self.width() - self.bottom_dock.width()) // 2, self.height() - self.bottom_dock.height() - 14)
+            self.bottom_dock.move((self.size().width() - self.bottom_dock.width()) // 2, self.size().height() - self.bottom_dock.height() - 14)
 
     def zoom_changed(self, z):
         self.zoombox.setCurrentText(f"{int(z * 100)}%"); self._last_zoom = z
@@ -2859,9 +2946,27 @@ class MainWindow(QMainWindow):
                 tb_obj.setObjectName("tools_pill" if cget("toolbar_mode") == "Floating Pill" else "tools_docked")
             if tb_obj.objectName() == "tools" or len(tb_obj.actions()) > 10:
                 if mode == "Floating Pill":
-                    tb_obj.setStyleSheet("QToolBar { border-radius: 16px; margin: 4px 36px; padding: 4px 10px; border: 1px solid rgba(128,128,128,0.28); }")
+                    tb_obj.setStyleSheet("QToolBar { background: rgba(255,255,255,0.92); border-radius: 16px; margin: 6px 80px; padding: 4px 12px; border: 1px solid rgba(0,0,0,0.10); }")
                 else:
                     tb_obj.setStyleSheet("")
+        dark_mode = (cget("theme") == "Dark")
+        enable_luxury_glass(self, bool(cget("luxury_glass")), dark_mode)
+        if cget("tools_style") == "Icon + text" and not hasattr(self, "_synced_sn"):
+            pass
+        self.apply_toolbar_height(cget("toolbar_height"))
+        if hasattr(self, "bottom_dock"): self.bottom_dock.place_smart()
+        sz_map = {"Compact": 16, "Medium": 20, "Large": 26}
+        ic_px = sz_map.get(cget("toolbar_size"), 16)
+        show_names = bool(cget("show_tool_names"))
+        is_floating = (cget("toolbar_mode") == "Floating Pill")
+        for tb_obj in self.findChildren(QToolBar):
+            tb_obj.setIconSize(QSize(ic_px, ic_px))
+            tb_obj.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if show_names else Qt.ToolButtonStyle.ToolButtonIconOnly)
+            if is_floating:
+                tb_obj.setStyleSheet(f"QToolBar {{ background: {'rgba(28,30,36,0.78)' if dark_mode else 'rgba(255,255,255,0.76)'}; border-radius: 12px; margin: 2px 120px; padding: 2px 8px; border: 1px solid {'rgba(255,255,255,0.16)' if dark_mode else 'rgba(0,0,0,0.08)'}; }}")
+            else:
+                tb_obj.setStyleSheet("QToolBar { padding: 1px 4px; margin: 0px; border-radius: 0px; }")
+        self.menuBar().hide()
         self.refresh_title()
 
     def autosave(self):
@@ -3595,6 +3700,26 @@ def _hook(et, ev, tb):
         pass
 
 
+def _apply_toolbar_height(self, h):
+    h = max(34, min(64, int(h)))
+    ic = max(18, min(28, h - 14))
+    dk = (cget("theme") == "Dark")
+    sn = bool(cget("show_tool_names")) or (cget("tools_style") == "Icon + text")
+    fl = (cget("toolbar_mode") == "Floating Pill")
+    for tb_obj in self.findChildren(QToolBar):
+        tb_obj.setFixedHeight(h)
+        tb_obj.setIconSize(QSize(ic, ic))
+        tb_obj.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if sn else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        if fl:
+            tb_obj.setStyleSheet(f"QToolBar {{ background: {'rgba(28,30,36,0.86)' if dk else 'rgba(255,255,255,0.88)'}; border-radius: 12px; margin: 1px 110px; padding: 0px 8px; }} QToolBar QToolButton {{ padding: 4px 7px; margin: 1px; border-radius: 8px; font-weight: 600; font-size: 11px; }} QToolBar QToolButton:hover {{ background: rgba(142, 27, 50, 0.12); }} QToolBar QToolButton:checked {{ background: rgba(142, 27, 50, 0.18); color: #8E1B32; border: 1px solid {'rgba(255,255,255,0.16)' if dk else 'rgba(0,0,0,0.08)'}; }}")
+        else:
+            tb_obj.setStyleSheet("QToolBar { padding: 0px 4px; margin: 0px; border-radius: 0px; }")
+    if hasattr(self, "tb_grip"):
+        self.tb_grip.setGeometry(0, h * 2 + 4, self.size().width(), 6)
+        self.tb_grip.raise_()
+
+MainWindow.apply_toolbar_height = _apply_toolbar_height
+
 def main():
     sys.excepthook = _hook
     if sys.platform == "win32":
@@ -3638,6 +3763,8 @@ def main():
 
     def go():
         w.show()
+        w.raise_()
+        w.activateWindow()
         if splash:
             splash.finish(w)
         for a in files:
