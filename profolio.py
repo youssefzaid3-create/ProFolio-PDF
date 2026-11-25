@@ -24,18 +24,18 @@ GRID = {1: (1, 1), 2: (2, 1), 4: (2, 2), 6: (3, 2), 9: (3, 3), 16: (4, 4)}
 # ───────────────────────── settings store ─────────────────────────
 CFG = QSettings("ProFolio", "ProFolio")
 DEFAULTS = dict(
-    toolbar_mode="Docked Top", glass_opacity=92, sepia_mode=False, measure_unit="cm", measure_scale=1.0, smooth_scroll=True,
-    density="Normal", show_tooltips=True, icon_style="Fluent", mica=False, titlebar_blend=True, sel_toolbar=True, menu_icons=True, page_shadow=True,
+    toolbar_mode="Floating Pill", glass_opacity=92, sepia_mode=False, measure_unit="cm", measure_scale=1, smooth_scroll=True,
+    density="Comfortable", show_tooltips=True, icon_style="Duotone", mica=False, titlebar_blend=True, sel_toolbar=True, menu_icons=True, page_shadow=True,
     render_quality="Standard", hl_opacity=50, redact_color="#000000", author="", save_optimize=True, autosave_min=0,
     print_sizing="Fit", print_duplex="Off", print_per="1", print_remember=True, hidden_tools="",
     language="en", default_tool="Hand", show_splash=True, show_welcome=True, remember_geom=True,
     zoom_step=20, layout="Single page", page_border=True, search_color="#ffeb3b", icon_color="Auto", rounded=True,
     default_zoom="Fit width", sidebar=True, recent_max=10, undo_levels=15, confirm_delete=True,
     restore_session=False, night=False,
-    theme="Light", accent="#B71C3F", ui_font="Segoe UI", ui_size=10, show_status=True,
+    theme="Light", accent="#8E1B32", ui_font="Segoe UI", ui_size=10, show_status=True,
     main_style="Icon only", tools_style="Icon + text", tools_pos="Left", icon_size=22,
     show_main=True, show_tools=True, show_opts=True,
-    view_bg="#525659", gap=12, thumb=110,
+    view_bg="#E5E7EB", gap=12, thumb=110,
     color="#e53935", width=2, fsize=14, hl_color="#ffeb3b", text_font="Arial", sig="",
     print_dpi=300, print_paper="Printer default", print_gray=False, print_annots=True)
 FONTS = {"Arial": ("arial.ttf", "arialbd.ttf"), "Tahoma": ("tahoma.ttf", "tahomabd.ttf"),
@@ -66,6 +66,8 @@ MENU_ICONS = {"New document": "add", "Open…": "open", "Save": "save", "Save as
 
 
 def cget(k):
+    if k == "measure_scale" and str(CFG.value(k, "")) == "1.0":
+        CFG.setValue(k, 1)
     d, v = DEFAULTS[k], CFG.value(k, DEFAULTS[k])
     try:
         if isinstance(d, bool):
@@ -637,7 +639,7 @@ def _rgba(c, a):
     return f"rgba({c.red()},{c.green()},{c.blue()},{a})"
 
 
-def build_qss(dark, accent, rounded, density="Normal", mica=False):
+def build_qss(dark, accent, rounded, density="Comfortable", mica=False):
     r = 7 if rounded else 2
     pad = {"Compact": 2, "Normal": 4, "Comfortable": 7}.get(density, 4)
     bd = "#3b3e45" if dark else "#d3d7de"
@@ -697,10 +699,19 @@ QScrollBar::add-line, QScrollBar::sub-line {{ width:0; height:0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background:transparent; }}
 QStatusBar {{ border-top:1px solid {bd}; }}
 QSplitter::handle {{ background:{bd}; }}
+QMainWindow {{ background: {'#141518' if dark else '#F3F4F6'}; }}
+QMenuBar {{ background: {'#1C1E22' if dark else '#FFFFFF'}; border-bottom: 1px solid {bd}; padding: 4px 8px; }}
+QTabBar::tab {{ background: {'#25272C' if dark else '#F8F9FA'}; border: 1px solid {bd}; border-bottom: 0; border-top-left-radius: 8px; border-top-right-radius: 8px; margin-right: 4px; padding: 7px 16px; }}
+QTabBar::tab:selected {{ background: {'#1C1E22' if dark else '#FFFFFF'}; border-top: 2px solid {a}; color: {a}; }}
+QFrame#welcome_card {{ background: {'#1C1E22' if dark else '#FFFFFF'}; border: 1px solid {bd}; border-radius: 18px; }}
+QPushButton#primary_btn {{ background: {a}; color: #FFFFFF; border: none; border-radius: 10px; padding: 10px 22px; font-weight: bold; font-size: 13px; }}
+QPushButton#primary_btn:hover {{ background: #A6263E; }}
+QPushButton#action_tile {{ background: {'#25272C' if dark else '#F9FAFB'}; border: 1px solid {bd}; border-radius: 12px; padding: 12px 16px; text-align: left; font-weight: 600; }}
+QPushButton#action_tile:hover {{ border-color: {a}; background: {'#2D3036' if dark else '#FFFFFF'}; }}
 """
 
 
-def apply_theme(app, mode, accent, rounded=True, density="Normal", mica=False):
+def apply_theme(app, mode, accent, rounded=True, density="Comfortable", mica=False):
     global IS_DARK
     app.setStyle("Fusion")
     hints = app.styleHints()
@@ -2047,42 +2058,98 @@ class SettingsDialog(QDialog):
 
 # ───────────────────────── welcome page & splash ─────────────────────────
 class WelcomePage(QWidget):
-    def __init__(self, win):
+    def __init__(self, main):
         super().__init__()
-        self.win = win
-        lay = QVBoxLayout(self); lay.setAlignment(Qt.AlignmentFlag.AlignCenter); lay.setSpacing(12)
-        C = Qt.AlignmentFlag.AlignCenter
-        self.logo = QLabel(alignment=C); self.title = QLabel(alignment=C)
-        self.sub = QLabel("View, edit and print PDF files", alignment=C)
-        row = QHBoxLayout(); row.setAlignment(C)
-        for text, fn in [("Open a PDF", win.open_dialog), ("Merge PDFs", win.merge), ("Images to PDF", win.images_to_pdf)]:
-            b = QPushButton(text); b.setMinimumHeight(42); b.setMinimumWidth(150); b.clicked.connect(lambda _=False, f=fn: f())
-            row.addWidget(b)
-        self.rec_label = QLabel("Recent files", alignment=C)
-        self.rec = QListWidget(); self.rec.setMaximumWidth(560); self.rec.setMaximumHeight(220)
-        self.rec.itemActivated.connect(lambda it: win.open_path(it.data(Qt.ItemDataRole.UserRole)))
-        self.hint = QLabel("Drag a PDF here to open it", alignment=C); self.hint.setStyleSheet("color:gray;")
-        for w in (self.logo, self.title, self.sub):
-            lay.addWidget(w)
-        lay.addSpacing(8); lay.addLayout(row); lay.addSpacing(10)
-        lay.addWidget(self.rec_label); lay.addWidget(self.rec, 0, C); lay.addWidget(self.hint)
+        self.main = main
+        outer = QVBoxLayout(self)
+        outer.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-    def refresh(self):
+        card = QFrame()
+        card.setObjectName("welcome_card")
+        card.setFixedWidth(680)
+        sh = QGraphicsDropShadowEffect(card)
+        sh.setBlurRadius(35)
+        sh.setOffset(0, 10)
+        sh.setColor(QColor(0, 0, 0, 28))
+        card.setGraphicsEffect(sh)
+
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(40, 36, 40, 36)
+        lay.setSpacing(20)
+
+        # Header with Logo + Greeting
+        hdr = QHBoxLayout()
+        logo = QLabel()
         pm = QPixmap(asset("profolio.png"))
         if not pm.isNull():
-            self.logo.setPixmap(pm.scaled(104, 104, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        self.title.setText(app_name()); self.title.setStyleSheet("font-size:32px;font-weight:700;")
-        self.sub.setStyleSheet("color:gray;font-size:14px;")
-        self.rec.clear()
-        paths = [p for p in CFG.value("recent", [], list) if os.path.isfile(p)][:8]
-        for p in paths:
-            it = QListWidgetItem(os.path.basename(p)); it.setToolTip(p); it.setData(Qt.ItemDataRole.UserRole, p)
-            self.rec.addItem(it)
-        if not paths:
-            self.rec.addItem(tr("No recent files"))
-        self.rec_label.setVisible(True)
-        retranslate(self)
+            logo.setPixmap(pm.scaled(58, 58, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        hdr.addWidget(logo)
 
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
+        t1 = QLabel(f"{APP} {VER}")
+        t1.setStyleSheet("font-size: 22px; font-weight: 800;")
+        greet = ("مساء الخير — " if time.localtime().tm_hour >= 12 else "صباح الخير — ") if LANG == "ar" else ("Good evening — " if time.localtime().tm_hour >= 12 else "Good morning — ")
+        t2 = QLabel(greet + tr("View, edit and print PDF files"))
+        t2.setObjectName("desc")
+        title_box.addWidget(t1)
+        title_box.addWidget(t2)
+        hdr.addLayout(title_box, 1)
+        lay.addLayout(hdr)
+
+        # Quick Action Tiles
+        actions_row = QHBoxLayout()
+        actions_row.setSpacing(12)
+        b_open = QPushButton("  " + tr("Open a PDF"))
+        b_open.setObjectName("primary_btn")
+        b_open.setIcon(make_icon("open", "#FFFFFF", 24))
+        b_open.setCursor(Qt.CursorShape.PointingHandCursor)
+        b_open.clicked.connect(main.open_dialog)
+        actions_row.addWidget(b_open)
+
+        for ic_name, label, fn in [("merge", "Merge PDFs", main.merge), ("image", "Images to PDF", main.images_to_pdf)]:
+            b = QPushButton("  " + tr(label))
+            b.setObjectName("action_tile")
+            b.setIcon(make_icon(ic_name, cget("accent"), 24))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(fn)
+            actions_row.addWidget(b)
+        lay.addLayout(actions_row)
+
+        # Recent Files Section
+        rec_lbl = QLabel(tr("Recent files"))
+        rec_lbl.setStyleSheet("font-weight: 700; font-size: 13px; margin-top: 6px;")
+        lay.addWidget(rec_lbl)
+
+        self.rec_list = QListWidget()
+        self.rec_list.setFixedHeight(210)
+        self.rec_list.setIconSize(QSize(24, 24))
+        self.rec_list.setStyleSheet("QListWidget { border-radius: 12px; padding: 6px; } QListWidget::item { padding: 8px 10px; border-radius: 8px; }")
+        self.rec_list.itemDoubleClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and main.open_path(it.data(Qt.ItemDataRole.UserRole)))
+        self.rec_list.itemClicked.connect(lambda it: it.data(Qt.ItemDataRole.UserRole) and main.open_path(it.data(Qt.ItemDataRole.UserRole)))
+        lay.addWidget(self.rec_list)
+
+        hint = QLabel(tr("Drag a PDF here to open it"))
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hint.setObjectName("desc")
+        lay.addWidget(hint)
+
+        outer.addWidget(card)
+        self.refresh()
+
+    def refresh(self):
+        self.rec_list.clear()
+        rec = [p for p in self.main.cfg.value("recent", [], list) if os.path.exists(p)][:8]
+        if not rec:
+            it = QListWidgetItem(tr("No recent files"))
+            it.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.rec_list.addItem(it)
+            return
+        ic = make_icon("doc", cget("accent"), 32)
+        for p in rec:
+            it = QListWidgetItem(ic, f"{os.path.basename(p)}   —   {os.path.dirname(p)}")
+            it.setData(Qt.ItemDataRole.UserRole, p)
+            self.rec_list.addItem(it)
 
 def make_splash():
     W, H = 600, 340
