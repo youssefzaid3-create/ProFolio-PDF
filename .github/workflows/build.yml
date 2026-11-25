@@ -30,12 +30,11 @@ jobs:
         run: |
           if exist Arabic.isl copy /Y Arabic.isl "C:\Program Files (x86)\Inno Setup 6\Languages\"
           call build.bat
+          mkdir release_output
+          for /R %%f in (*Setup*.exe) do copy /Y "%%f" release_output\
 
       - name: Upload Setup EXE
         uses: actions/upload-artifact@v4
         with:
           name: ProFolio-Setup
-          path: |
-            **/*.exe
-            !**/python*.exe
-            !dist/**/*.exe
+          path: release_output/*.exe
