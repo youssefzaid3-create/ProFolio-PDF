@@ -30,8 +30,7 @@ jobs:
         run: |
           if exist Arabic.isl copy /Y Arabic.isl "C:\Program Files (x86)\Inno Setup 6\Languages\"
           call build.bat
-          mkdir release_output
-          for /R %%f in (*Setup*.exe) do copy /Y "%%f" release_output\
+          powershell -Command "New-Item -ItemType Directory -Force -Path release_output; Get-ChildItem -Recurse -Filter '*Setup*.exe' | Where-Object { $_.DirectoryName -notlike '*release_output*' } | Copy-Item -Destination release_output -Force"
 
       - name: Upload Setup EXE
         uses: actions/upload-artifact@v4
